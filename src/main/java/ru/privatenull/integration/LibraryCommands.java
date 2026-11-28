@@ -1,6 +1,8 @@
 package ru.privatenull.integration;
 
+import net.kyori.adventure.identity.Identity;
 import org.bukkit.Bukkit;
+import org.pnfolder.pnlibrary.api.audience.AudienceExtensions;
 import org.bukkit.command.CommandSender;
 import org.pnfolder.pnlibrary.api.commands.definition.ArgumentType;
 import org.pnfolder.pnlibrary.api.commands.CommandContext;
@@ -31,8 +33,9 @@ final class LibraryCommands {
     }
 
     private static CommandSender bukkit(CommandContext context) {
-        if (context.getSender().isConsole()) return Bukkit.getConsoleSender();
-        CommandSender player = Bukkit.getPlayer(UUID.fromString(context.getSender().getId()));
+        if (AudienceExtensions.isConsole(context.getSender())) return Bukkit.getConsoleSender();
+        UUID id = context.getSender().get(Identity.UUID).orElse(null);
+        CommandSender player = id == null ? null : Bukkit.getPlayer(id);
         return player != null ? player : Bukkit.getConsoleSender();
     }
 }
