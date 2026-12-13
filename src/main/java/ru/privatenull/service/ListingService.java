@@ -388,12 +388,12 @@ public final class ListingService {
 
     private boolean begin(Player player, boolean donate, MarketSync sync) {
         int limit = policy.listingLimit(player);
-        if (sync.activeCount(player.getUniqueId()) >= limit
-                || !pending.add(player.getUniqueId() + ":" + donate)) {
+        if (sync.activeCount(player.getUniqueId()) >= limit) {
             listingLimit(player);
             return false;
         }
-        return true;
+        // Предыдущая операция ещё идёт (двойной клик): молча игнорируем, это не «лимит лотов».
+        return pending.add(player.getUniqueId() + ":" + donate);
     }
 
     private void listingLimit(Player player) {

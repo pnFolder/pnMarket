@@ -133,7 +133,9 @@ public final class RedisMarketStorage implements MarketStorage {
                         integer(data.get("enchantmentLevel"), 0), Boolean.parseBoolean(data.get("autoBuy")));
                 result.computeIfAbsent(player, ignored -> new LinkedHashMap<>())
                         .computeIfAbsent(donate, ignored -> new ArrayList<>()).add(filter);
-            } catch (RuntimeException ignored) { }
+            } catch (RuntimeException exception) {
+                ru.privatenull.integration.Log.error("Пропущен повреждённый фильтр избранного в Redis: " + exception.getMessage());
+            }
         }
         return result;
     }
@@ -197,7 +199,8 @@ public final class RedisMarketStorage implements MarketStorage {
         for (String id : redis.lrange(deliveries(playerId), 0, -1)) {
             Map<String, String> data = redis.hgetAll(delivery(id));
             try { result.add(new DeliveryEntry(id, ItemStackCodec.decode(data.get("item")),
-                    Long.parseLong(data.get("createdAt")))); } catch (Exception ignored) { }
+                    Long.parseLong(data.get("createdAt")))); }
+            catch (Exception exception) { ru.privatenull.integration.Log.error("Пропущена повреждённая доставка " + id + ": " + exception.getMessage()); }
         }
         return result;
     }

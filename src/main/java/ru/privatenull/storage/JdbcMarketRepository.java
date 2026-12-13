@@ -311,7 +311,15 @@ public final class JdbcMarketRepository implements MarketStorage {
                 }
                 try (PreparedStatement statement = connection.prepareStatement("DELETE FROM " + NOTIFICATIONS + " WHERE id = ?")) {
                     for (PendingMessage message : selected) { statement.setString(1, message.id()); statement.addBatch(); }
-                    if (!selected.isEmpty()) statement.executeBatch();
+                    if (!selected.isEmpty()) {
+                        int[] deleted = statement.executeBatch();
+                        // Строку уже забрал другой сервер общей БД — не показываем её второй раз.
+                        List<PendingMessage> mine = new ArrayList<>();
+                        for (int i = 0; i < selected.size(); i++) {
+                            if (deleted[i] != 0) mine.add(selected.get(i));
+                        }
+                        selected = mine;
+                    }
                 }
                 connection.commit();
                 return selected.stream().map(PendingMessage::message).toList();
@@ -408,7 +416,7 @@ public final class JdbcMarketRepository implements MarketStorage {
                     + "maximum_price DOUBLE NOT NULL, enchantment TEXT NOT NULL, enchantment_level INTEGER NOT NULL, "
                     + "auto_buy BOOLEAN NOT NULL DEFAULT FALSE)");
             try { statement.execute("ALTER TABLE " + FAVORITES + " ADD COLUMN auto_buy BOOLEAN NOT NULL DEFAULT FALSE"); }
-            catch (SQLException ignored) { }
+            catch (SQLException exception) { warnUnlessExists("колонку auto_buy", exception); }
             statement.execute("CREATE TABLE IF NOT EXISTS " + FAVORITES_META
                     + " (name VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS " + NOTIFICATIONS + " (id VARCHAR(36) PRIMARY KEY, "
@@ -423,7 +431,13 @@ public final class JdbcMarketRepository implements MarketStorage {
 
     private static void createIndex(Statement statement, String name, String table, String columns) {
         try { statement.execute("CREATE INDEX " + name + " ON " + table + " (" + columns + ")"); }
-        catch (SQLException ignored) { }
+        catch (SQLException exception) { warnUnlessExists("индекс " + name, exception); }
+    }
+
+    private static void warnUnlessExists(String what, SQLException exception) {
+        String text = String.valueOf(exception.getMessage()).toLowerCase(Locale.ROOT);
+        if (text.contains("exist") || text.contains("duplicate")) return;
+        ru.privatenull.integration.Log.error("Не удалось создать " + what + ": " + exception.getMessage());
     }
 
     private long nextNotificationCreatedAt() {
