@@ -156,8 +156,9 @@ public final class AuctionCommand implements CommandExecutor {
             usage(player, donate ? "/dah show <игрок>" : "/ah show <игрок>");
             return true;
         }
-        OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
-        if (!target.hasPlayedBefore() && !target.isOnline()) {
+        // Только из кэша: getOfflinePlayer(String) для незнакомого ника блокирует основной поток запросом в Mojang.
+        OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[1]);
+        if (target == null || (!target.hasPlayedBefore() && !target.isOnline())) {
             reject(player, plugin.messages().message("error.player-not-found"));
             return true;
         }
